@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>weather app</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+</head>
+
+<body class="bg-info text-white">
+    <div class="text-center">
+
+        <h1 class="mt-5">My Weather App</h1>
+        <form action="/" method="post">
+            <input type="text" id="cityName" name="cityName" placeholder="City">
+            <input type="text" id="stateName" name="stateName" value="JH">
+            <input type="text" id="countryName" name="countryName" value="India"><br>
+            <br>
+            <button>Find</button>
+        </form><br>
+        <!-- 
+     {% if data %}
+     {{ data.main}}
+     {{ data.description}}
+     <img src="https://openweathermap.org/img/wn/{{data.icon}}@2x.png" alt="icon">
+     {{ data.temp}}
+     {% endif %} -->
+
+        <center>
+            <div class="card text-bg-secondary" style="width: 18rem;">
+                <img id="weatherIcon" src="{{ ('https://openweathermap.org/img/wn/' + data.icon + '@2x.png') if data else '' }}" class="card-img-top" alt="weather icon" height="80">
+                <div class="card-body">
+                    <h5 id="weatherCity" class="card-title">{{ city.title() if city else '' }}</h5>
+                    <p class="card-text">
+                        <b>Current Weather</b><br>
+                        <span id="weatherDesc">{{ data.description if data else '' }}</span> <br>
+                        <span id="weatherTemp">{{ (data.temp|string + ' °C') if data else '' }}</span>
+                    </p>
+                </div>
+            </div>
+        </center>
+    </div><br>
+
+    <center>
+        <div id="map" style="height: 350px; width: 50%;"></div>
+    </center>
+
+
+
+    <script>
+        const map = L.map('map').setView([20, 0], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        let marker;
+
+        map.on('click', async function (e) {
+            const lat = e.latlng.lat.toFixed(5);
+            const lon = e.latlng.lng.toFixed(5);
+
+            if (marker) map.removeLayer(marker);
+            marker = L.marker([lat, lon]).addTo(map);
+
+            console.log("Sending:", lat, lon);
+
+            // Send coordinates to Flask
+            const response = await fetch("/get-coords", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lat, lon })
+            });
+
+            const result = await response.json();
+            console.log("Flask response:", result);
+
+            // Update card with returned weather data
+            try {
+                const data = result.data;
+                if (data) {
+                    const iconUrl = `https://openweathermap.org/img/wn/${data.icon}@2x.png`;
+                    document.getElementById('weatherIcon').src = iconUrl;
+                    document.getElementById('weatherCity').textContent = result.city || `${lat}, ${lon}`;
+                    document.getElementById('weatherDesc').textContent = data.description || '';
+                    document.getElementById('weatherTemp').textContent = (data.temp !== undefined && data.temp !== null) ? `${data.temp} °C` : '';
+                }
+            } catch (err) {
+                console.error('Failed to update card from map response', err);
+            }
+        });
+    </script>
+
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+        crossorigin="anonymous"></script>
+</body>
+
+</html>
